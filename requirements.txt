@@ -1,0 +1,10 @@
+# Python 3.13. Versions des bibliothèques utilisées pour les artefacts livrés.
+tensorflow==2.21.0
+keras==3.13.2
+scikit-learn==1.8.0
+numpy==2.4.6
+pandas==3.0.3
+joblib==1.5.3
+streamlit==1.67.0
+altair==6.3.0
+matplotlib==3.10.8

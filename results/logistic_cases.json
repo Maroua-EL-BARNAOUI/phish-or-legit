@@ -1,0 +1,198 @@
+{
+  "VN": {
+    "id": 4,
+    "text": "Hey, Your appointment is Friday at 5. You can manage this in the app settings. https://message.invalid/lien",
+    "label": 0,
+    "score": 0.004668128232470382,
+    "positive": [
+      [
+        "urltok",
+        0.3897182806052605
+      ],
+      [
+        "you can",
+        0.04834900906225207
+      ],
+      [
+        "you",
+        0.044912159049232354
+      ],
+      [
+        "is",
+        0.03883302890720343
+      ],
+      [
+        "this",
+        0.01661585410215552
+      ]
+    ],
+    "negative": [
+      [
+        "hey",
+        -0.5088470298158003
+      ],
+      [
+        "appointment",
+        -0.2774300880158064
+      ],
+      [
+        "appointment is",
+        -0.2774300880158064
+      ],
+      [
+        "your appointment",
+        -0.2774300880158064
+      ],
+      [
+        "hey your",
+        -0.2750465111094785
+      ]
+    ]
+  },
+  "VP": {
+    "id": 6,
+    "text": "ParcelGo could not deliver your package today. Pay the fee now. Please reply as soon as you can. https://message.invalid/lien",
+    "label": 1,
+    "score": 0.8322400492599588,
+    "positive": [
+      [
+        "as",
+        0.5075049816650616
+      ],
+      [
+        "can urltok",
+        0.419774430494351
+      ],
+      [
+        "now",
+        0.3332078687708448
+      ],
+      [
+        "urltok",
+        0.31153664301413947
+      ],
+      [
+        "reply",
+        0.2883611778055901
+      ]
+    ],
+    "negative": [
+      [
+        "deliver your",
+        -0.05884981405893016
+      ],
+      [
+        "package today",
+        -0.05884981405893016
+      ],
+      [
+        "the",
+        -0.048327102634709844
+      ],
+      [
+        "can",
+        -0.03905257330311587
+      ],
+      [
+        "deliver",
+        -0.021054478412970697
+      ]
+    ]
+  },
+  "FP": {
+    "id": 19,
+    "text": "We noticed activity on your Northbank account. Immediately. https://message.invalid/lien",
+    "label": 0,
+    "score": 0.6783611618353935,
+    "positive": [
+      [
+        "immediately",
+        0.9835884847495053
+      ],
+      [
+        "immediately urltok",
+        0.8411273896523754
+      ],
+      [
+        "urltok",
+        0.4638042770923569
+      ],
+      [
+        "account immediately",
+        0.3510235418093491
+      ],
+      [
+        "noticed",
+        0.15800798572656735
+      ]
+    ],
+    "negative": [
+      [
+        "northbank",
+        -0.09757246816777133
+      ],
+      [
+        "we",
+        -0.03840140156966637
+      ],
+      [
+        "account",
+        -0.028291958762961235
+      ],
+      [
+        "on",
+        -0.013481214358570326
+      ]
+    ]
+  },
+  "FN": {
+    "id": 41,
+    "text": "Running late, see yu tomorrow at 9. This is your final notice. https://message.invalid/lien",
+    "label": 1,
+    "score": 0.4682520377599473,
+    "positive": [
+      [
+        "notice",
+        0.5833989276795427
+      ],
+      [
+        "urltok",
+        0.42417733360595616
+      ],
+      [
+        "final",
+        0.32192966355328095
+      ],
+      [
+        "final notice",
+        0.32192966355328095
+      ],
+      [
+        "your final",
+        0.32192966355328095
+      ]
+    ],
+    "negative": [
+      [
+        "numtok",
+        -0.1985468887510554
+      ],
+      [
+        "at",
+        -0.14750338369374716
+      ],
+      [
+        "see",
+        -0.0681059802084124
+      ],
+      [
+        "at numtok",
+        -0.06704980558557432
+      ],
+      [
+        "tomorrow",
+        -0.0655150117731231
+      ]
+    ]
+  }
+}
