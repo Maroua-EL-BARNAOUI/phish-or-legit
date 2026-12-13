@@ -1,6 +1,8 @@
-# Python 3.13. Versions des bibliothèques utilisées pour les artefacts livrés.
-tensorflow==2.21.0
-keras==3.13.2
+# Python 3.13 pour l'environnement d'entraînement, 3.14 pour Community Cloud.
+tensorflow==2.21.0; python_version < "3.14"
+keras==3.13.2; python_version < "3.14"
+tensorflow-cpu==2.22.0; python_version >= "3.14" and platform_system == "Linux"
+tensorflow==2.22.0; python_version >= "3.14" and platform_system != "Linux"
 scikit-learn==1.8.0
 numpy==2.4.6
 pandas==3.0.3
