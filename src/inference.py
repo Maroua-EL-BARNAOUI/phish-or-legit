@@ -5,7 +5,7 @@ import joblib
 import numpy as np
 
 from src.evaluate import feature_contributions
-from src.model_names import ATT_IDS, CLASSICAL
+from src.model_names import ATT_IDS, CLASSICAL, model_architecture
 from src.preprocess import Encoder, MODELS, RESULTS, tokenize
 
 ALIASES = {"bilstm_threshold": "bilstm_att", "bilstm_weight_threshold": "bilstm_weight"}
@@ -18,9 +18,15 @@ def load_bundle(key):
 
     import keras
     from src.architectures import attention_probe
+    from src.transformer import self_attention_probe
 
     model = keras.models.load_model(MODELS / f"{key}.keras", compile=False)
-    probe = attention_probe(model) if key in ATT_IDS else None
+    arch = model_architecture(key)
+    probe = None
+    if arch == "transformer":
+        probe = self_attention_probe(model)
+    elif arch in ATT_IDS:
+        probe = attention_probe(model)
     return model, Encoder.load(MODELS / "encoder.json"), probe
 
 
@@ -30,7 +36,7 @@ def classify(message, key, bundle):
         raise ValueError("Saisis un message contenant au moins un token.")
     key = ALIASES.get(key, key)
     model, encoder, probe = bundle
-    output = dict(score=0.0, tokens=[], weights=[], oov=[], truncated=0, contributions=[])
+    output = dict(score=0.0, tokens=[], weights=[], self_attention=[], oov=[], truncated=0, contributions=[])
     if encoder is None:
         if key == "majority":
             output["score"] = float(model.classes_[np.argmax(model.class_prior_)])
@@ -45,7 +51,12 @@ def classify(message, key, bundle):
         if probe is not None:
             output["tokens"] = words[:encoder.length]
             output["oov"] = [word not in encoder.ids for word in output["tokens"]]
-            output["weights"] = probe(x, training=False).numpy()[0, :len(output["tokens"])].tolist()
+            weights = probe(x, training=False).numpy()[0]
+            n = len(output["tokens"])
+            if model_architecture(key) == "transformer":
+                output["self_attention"] = weights[:, :n, :n].tolist()
+            else:
+                output["weights"] = weights[:n].tolist()
     return output
 
 

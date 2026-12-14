@@ -10,7 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from src.inference import ALIASES, classify, get_examples, load_bundle
-from src.model_names import ATT_IDS, NAMES
+from src.model_names import ATT_IDS, EMBEDDING_LABELS, EXT_NEURAL, NAMES, model_architecture
 from src.preprocess import MODELS, RESULTS
 
 st.set_page_config(page_title="Phish or Legit", page_icon=":material/fact_check:", layout="wide")
@@ -85,6 +85,28 @@ def attention_chart(results):
         st.caption("La carte porte sur le préfixe conservé après troncature.")
 
 
+def self_attention_chart(output, key):
+    layers = output["self_attention"]
+    head = st.selectbox("Tête d’auto-attention", list(range(1, len(layers) + 1)), key=f"head_{key}")
+    tokens = [f"{i} · {token}" for i, token in enumerate(output["tokens"], 1)]
+    records = [
+        {"Requête": query, "Clé": reference, "Poids": weight}
+        for query, weights in zip(tokens, layers[head - 1])
+        for reference, weight in zip(tokens, weights)
+    ]
+    heatmap = alt.Chart(pd.DataFrame(records)).mark_rect().encode(
+        x=alt.X("Clé:N", sort=tokens, title="Token lu (clé)", axis=alt.Axis(labelAngle=-55)),
+        y=alt.Y("Requête:N", sort=tokens, title="Token qui lit (requête)",
+                axis=alt.Axis(labelOverlap=False, labelLimit=136)),
+        color=alt.Color("Poids:Q", scale=alt.Scale(scheme="tealblues")),
+        tooltip=["Requête", "Clé", alt.Tooltip("Poids:Q", format=".4f")],
+    )
+    st.altair_chart(heatmap, width="stretch", height=max(225, 16 * len(tokens) + 96),
+                    alt="Matrice des poids entre tokens pour une tête du Transformer")
+    st.caption("Chaque ligne représente la distribution lue par un token dans cette tête. "
+               "Les poids indiquent des interactions internes entre positions.")
+
+
 def show_contributions(output, key):
     contrib = output["contributions"]
     st.subheader("Contributions au log-odds")
@@ -120,7 +142,8 @@ def analyze_page():
                   on_click=lambda: st.session_state.update(analyzed=st.session_state.message.strip()))
     with result:
         st.subheader("Décision")
-        st.selectbox("Modèle", list(NAMES), format_func=NAMES.get, key="model", on_change=update_threshold)
+        available = [k for k in NAMES if k not in EXT_NEURAL or (MODELS / f"{k}.keras").is_file()]
+        st.selectbox("Modèle", available, format_func=NAMES.get, key="model", on_change=update_threshold)
         threshold = st.slider("Seuil de décision", 0.0, 1.0, step=.000001, format="%.3f", key="threshold")
         st.caption("Le seuil s’applique immédiatement au message classifié.")
         message = st.session_state.analyzed
@@ -147,18 +170,33 @@ def analyze_page():
     base = canonical_key(key)
     if base in FEATURE_MODELS:
         show_contributions(output, base)
-    elif base in ATT_IDS:
+    elif model_architecture(base) in ATT_IDS:
         st.subheader("Attention sur les tokens")
         attention_chart({base: output})
+    elif output["self_attention"]:
+        st.subheader("Auto-attention du Transformer")
+        self_attention_chart(output, base)
     st.divider()
-    if st.toggle("Comparer tous les modèles au seuil courant", key="compare"):
-        scores = {k: output if k == base else predict(k, message) for k in NAMES if k not in ALIASES}
+    if st.toggle("Comparer des modèles au seuil courant", key="compare"):
+        groups = {"Modèles de l’atelier": [k for k in NAMES if k not in ALIASES and k not in EXT_NEURAL]}
+        for representation, description in EMBEDDING_LABELS.items():
+            if representation != "standard":
+                keys = [k for k in available if k.endswith("_" + representation)]
+                if keys:
+                    groups[description] = keys
+        transformers = [k for k in available if model_architecture(k) == "transformer"]
+        if transformers:
+            groups["Transformer · trois embeddings"] = transformers
+        group = st.selectbox("Modèles à comparer", list(groups), key="comparison_group")
+        scores = {k: output if k == base else predict(k, message) for k in groups[group]}
         rows = [{"Modèle": NAMES[k], "Score Phishing": v["score"], "Décision": label(v["score"], threshold)}
                 for k, v in scores.items()]
         st.dataframe(pd.DataFrame(rows), hide_index=True, alt="Scores et décisions par modèle",
                      column_config={"Score Phishing": st.column_config.NumberColumn(format="%.3f")})
-        st.subheader("Attention comparée")
-        attention_chart({k: scores[k] for k in ATT_IDS})
+        additive = {k: value for k, value in scores.items() if value["weights"]}
+        if additive:
+            st.subheader("Attention comparée")
+            attention_chart(additive)
 
 
 def results_page():
@@ -176,10 +214,16 @@ def results_page():
     first = data[data.seed.eq(seed)].copy()
     if seed != data.seed.iloc[0]:
         first = pd.concat([data[data.seed.eq(data.seed.iloc[0]) & ~data.model.isin(first.model)], first])
+    extended_file = f"word2vec_metrics_{protocol}.csv"
+    if (RESULTS / extended_file).is_file():
+        extra = load_results(extended_file)
+        first = pd.concat([first.assign(pretrain_s=0.0), extra[extra.seed.eq(seed)]], ignore_index=True)
     cols = {"name": "Modèle", "threshold": "Seuil", "accuracy": "Exactitude", "precision": "Précision",
             "recall": "Rappel", "f1": "F1", "f2": "F2", "roc_auc": "ROC-AUC", "pr_auc": "PR-AUC",
             "average_precision": "AP", "brier": "Brier", "fpr": "Taux FP", "fnr": "Taux FN",
             "params": "Paramètres", "train_s": "Entraînement (s)", "infer_ms_msg": "Inférence (ms/msg)"}
+    if "pretrain_s" in first:
+        cols["pretrain_s"] = "Préentraînement commun (s)"
     st.dataframe(first[list(cols)].rename(columns=cols), hide_index=True, alt="Comparatif des mesures sur test",
                  column_config={name: st.column_config.NumberColumn(format="%.3f")
                                 for name in cols.values() if name not in ("Modèle", "Paramètres")})
@@ -188,13 +232,21 @@ def results_page():
     choices = {"Précision–rappel": "pr", "ROC": "roc", "Confusions": "confusions", "Calibration": "calibration",
                "Apprentissage · loss": "historique_loss", "Apprentissage · exactitude": "historique_accuracy",
                "Comparatif": "comparatif", "Templates": "templates", "Ablations": "ablations",
-               "Seuil sur validation": "seuil_validation"}
+               "Seuil sur validation": "seuil_validation", "Comparaison des embeddings": "word2vec_comparatif",
+               "Préentraînement Word2Vec": "word2vec_historiques", "Transformer multi-têtes": "transformer_tetes"}
+    choices = {label: figure for label, figure in choices.items() if (FIG / f"{figure}.png").is_file()}
     view = st.selectbox("Figure de synthèse", list(choices), key="figure")
     path = FIG / f"{choices[view]}.png"
     if path.is_file():
         st.image(str(path), alt=view, width="stretch")
         if view == "Seuil sur validation":
             st.caption("Courbes calculées sur les 399 messages de validation de la graine 42. Le maximum de F2 fixe le seuil.")
+        elif view == "Comparaison des embeddings":
+            st.caption("Moyennes sur trois initialisations du test principal.")
+        elif view == "Préentraînement Word2Vec":
+            st.caption("Pertes auto-supervisées sur le train, moyennées par objectif sur trois graines.")
+        elif view == "Transformer multi-têtes":
+            st.caption("Quatre cartes issues du même message synthétique de test.")
         else:
             st.caption("Figures à la première graine. Les ablations agrègent les trois graines. "
                        "Les matrices de confusion et les courbes de classement utilisent le test principal.")
@@ -203,10 +255,17 @@ def results_page():
 def architecture_page():
     st.subheader("Architectures")
     labels = {k: NAMES[k] for k in ("mlp", "mlp_att", "rnn", "rnn_att", "bilstm", "bilstm_att")}
+    if (FIG / "architecture_transformer.png").is_file():
+        labels["transformer"] = NAMES["transformer"]
     selection = st.selectbox("Architecture neuronale", list(labels), format_func=labels.get, key="architecture")
     path = FIG / f"architecture_{selection}.png"
     if path.exists():
         st.image(str(path), alt=f"Schéma de {labels[selection]}", width="stretch")
+    if selection == "transformer":
+        st.latex(r"\mathrm{Attention}(Q,K,V)=\mathrm{softmax}(QK^\top/\sqrt{d_k})V")
+        st.markdown("L’encodeur ajoute une position apprise à chaque embedding. Quatre têtes comparent "
+                    "les positions valides, puis une moyenne masquée alimente la tête de classification.")
+        return
     st.markdown("L’embedding de dimension 32 est appris pendant l’entraînement. Le masque exclut le padding. "
                 "Dans les variantes récurrentes avec attention, chaque état caché participe au calcul du contexte.")
     st.latex(r"e_i=v^	op 	anh(W h_i+b),quad alpha_i=mathrm{softmax}_{jinmathcal V}(e_i),quad c=sum_{iinmathcal V}alpha_i h_i")
